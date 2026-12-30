@@ -51,8 +51,12 @@ class MCP3202(MCP3xxx):
             reads, then the ``pin`` parameter should be the first of the two pins associated with
             the desired differential channel mapping.
         """
-        self._out_buf[0] = 0x40 | ((not is_differential) << 5) | (pin << 4)
+        # Start bit, config, null bit and 12-bit result take 17 clocks, so use three bytes with the
+        # start bit at the end of the first one (datasheet Figure 6-1): the null bit and
+        # B11-B8 arrive in the second byte and B7-B0 in the third.
+        self._out_buf[0] = 0x01
+        self._out_buf[1] = ((not is_differential) << 7) | (pin << 6)
         with self._spi_device as spi:
             # pylint: disable=no-member
-            spi.write_readinto(self._out_buf, self._in_buf, out_end=2, in_end=2)
-        return ((self._in_buf[0] & 0x0F) << 8) | self._in_buf[1]
+            spi.write_readinto(self._out_buf, self._in_buf)
+        return ((self._in_buf[1] & 0x0F) << 8) | self._in_buf[2]
